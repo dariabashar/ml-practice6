@@ -1,18 +1,44 @@
-import joblib
 from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score
-from sklearn.model_selection import train_test_split
+import mlflow
+import mlflow.sklearn
+import joblib
+from sklearn.metrics import f1_score
+
 
 iris = load_iris()
-X_train, X_test, y_train, y_test = train_test_split(
-    iris.data, iris.target, test_size=0.2, random_state=42, stratify=iris.target
-)
+x = iris.data
+y = iris.target
 
-model = RandomForestClassifier(n_estimators=100, random_state=42)
-model.fit(X_train, y_train)
+x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=0.2, random_state=42)
 
-print(f"Test accuracy: {accuracy_score(y_test, model.predict(X_test)):.3f}")
+mlflow.set_tracking_uri("sqlite:///mlflow.db")
+mlflow.set_experiment("iris-classification")
 
-joblib.dump({"model": model, "target_names": list(iris.target_names)}, "model.joblib")
-print("Model saved to model.joblib")
+n_estimators = 100
+max_depth = 5
+
+with mlflow.start_run():
+    model = RandomForestClassifier(n_estimators=n_estimators, max_depth=max_depth, random_state=42)
+    model.fit(x_train, y_train)
+
+    pred = model.predict(x_test)
+    accuracy = accuracy_score(y_test, pred)
+    f1 = f1_score(y_test, pred, average="macro")
+    print("accuracy:", accuracy, "f1:", f1)
+
+    mlflow.log_param("n_estimators", n_estimators)
+    mlflow.log_param("max_depth", max_depth)
+    mlflow.log_metric("accuracy", accuracy)
+    mlflow.log_metric("f1_score", f1)
+
+    mlflow.sklearn.log_model(
+        model,
+        name="iriska",
+        registered_model_name="iriska-random-forest",
+        serialization_format="cloudpickle",
+    )
+
+    joblib.dump({"iriska": model, "target_names": list(iris.target_names)}, "model.joblib")

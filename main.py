@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 app = FastAPI(title="Iris ML API", version="1.0.0")
 
 artifact = joblib.load("model.joblib")
-model = artifact["model"]
+model = artifact["iriska"]
 target_names = artifact["target_names"]
 
 
